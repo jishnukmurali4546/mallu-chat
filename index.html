@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WhisperSpin — Anonymous Spin Chat</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#07080d',
+            surface: '#11131e',
+            surfaceLight: '#1a1d2e',
+            neonViolet: '#8b5cf6',
+            neonCyan: '#06b6d4',
+            neonPink: '#ec4899',
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'float': 'float 4s ease-in-out infinite',
+            'fade-in': 'fadeIn 0.3s ease-out forwards',
+            'slide-up': 'slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+          keyframes: {
+            float: {
+              '0%, 100%': { transform: 'translateY(0px)' },
+              '50%': { transform: 'translateY(-6px)' },
+            },
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(16px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base mobile-first reset & smooth scrolling */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #040508;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* Custom subtle scrollbars inside mobile container */
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Strict privacy blur for usernames */
+    .privacy-blur {
+      filter: blur(5.5px);
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+
+    /* Glassmorphism utility */
+    .glass-card {
+      background: rgba(20, 23, 38, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Mobile-exclusive outer frame styling on desktop (>500px) */
+    @media (min-width: 501px) {
+      body {
+        background: radial-gradient(circle at 20% 20%, rgba(139, 92, 246, 0.14), transparent 45%),
+                    radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.12), transparent 45%),
+                    #040508;
+      }
+      #mobile-shell {
+        max-width: 420px;
+        height: min(860px, 94vh);
+        border-radius: 2.5rem;
+        border: 7px solid #181a27;
+        box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.85),
+                    0 0 0 1px rgba(255, 255, 255, 0.08),
+                    0 0 40px rgba(139, 92, 246, 0.15);
+      }
+    }
+
+    @media (max-width: 500px) {
+      #desktop-badge {
+        display: none !important;
+      }
+      #mobile-shell {
+        width: 100vw;
+        height: 100dvh;
+        max-width: 100vw;
+        border-radius: 0;
+        border: none;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center w-full h-full select-none">
+
+  <!-- Desktop-only subtle notice indicating mobile-exclusive design -->
+  <div id="desktop-badge" class="hidden sm:flex items-center gap-2 mb-3 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-slate-400">
+    <span class="w-2 h-2 rounded-full bg-neonCyan animate-pulse"></span>
+    <span><strong class="text-slate-200">WhisperSpin Mobile</strong> — Designed exclusively for mobile viewports</span>
+  </div>
+
+  <!-- Main Mobile Application Viewport Container -->
+  <div id="mobile-shell" class="relative w-full h-full bg-obsidian overflow-hidden flex flex-col">
+
+    <!-- Ambient Background Glows -->
+    <div class="pointer-events-none absolute -top-24 -left-24 w-64 h-64 rounded-full bg-neonViolet/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 -right-24 w-64 h-64 rounded-full bg-neonCyan/15 blur-3xl"></div>
+
+    <!-- Custom In-App Toast Notification (Replaces alert()) -->
+    <div id="toast-container" class="pointer-events-none absolute top-4 left-4 right-4 z-50 flex flex-col gap-2 items-center"></div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: SIMPLE SIGN-UP SCREEN                             -->
+    <!-- ========================================================= -->
+    <section id="view-signup" class="relative z-10 flex flex-col w-full h-full px-5 pt-7 pb-6 overflow-y-auto custom-scroll">
+      <!-- Brand Header -->
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-neonViolet via-neonPink to-neonCyan p-[2px] shadow-lg shadow-neonViolet/30 mb-3">
+          <div class="w-full h-full rounded-[14px] bg-obsidian flex items-center justify-center">
+            <!-- Custom SVG WhisperSpin Chat Logo -->
+            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-violet-200 to-cyan-200 bg-clip-text text-transparent">
+          WhisperSpin
+        </h1>
+        <p class="text-xs text-slate-400 mt-1 max-w-[270px]">
+          Spin, match, and chat anonymously. No accounts, no history, blurred identities.
+        </p>
+      </div>
+
+      <!-- Sign-up Form Card -->
+      <div class="glass-card rounded-3xl p-5 flex flex-col gap-5 shadow-xl">
+        <!-- Display Name Input -->
+        <div>
+          <label for="input-name" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+            <span>Display Name</span>
+            <span class="text-[11px] font-normal normal-case text-neonCyan flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+              </svg>
+              Blurred for privacy
+            </span>
+          </label>
+          <input
+            id="input-name"
+            type="text"
+            maxlength="20"
+            placeholder="Enter a nickname..."
+            autocomplete="off"
+            class="w-full rounded-2xl bg-obsidian/80 border border-white/10 px-4 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neonViolet focus:ring-2 focus:ring-neonViolet/30 transition"
+          />
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+            Other users will only see your name <span class="privacy-blur text-slate-200 px-1">HiddenName</span> blurred in the lobby and chat.
+          </p>
+        </div>
+
+        <!-- Identity Selection -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Your Identity</span>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" data-gender="boy" class="gender-btn group flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-sm font-semibold text-slate-300 transition active:scale-95">
+              <span class="text-lg">♂️</span>
+              <span>Boy</span>
+            </button>
+            <button type="button" data-gender="girl" class="gender-btn group flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-sm font-semibold text-slate-300 transition active:scale-95">
+              <span class="text-lg">♀️</span>
+              <span>Girl</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Mode / Preference Selection -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Chat Mode Preference</span>
+          <div class="flex flex-col gap-2.5">
+            <button type="button" data-mode="straight" class="mode-btn flex items-center justify-between py-3 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-left transition active:scale-[0.98]">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-cyan-500/15 text-neonCyan flex items-center justify-center text-sm font-bold">⇄</span>
+                <div>
+                  <div class="text-sm font-semibold text-white">Boy / Girl (Straight)</div>
+                  <div class="text-[11px] text-slate-400">Match with the opposite gender</div>
+                </div>
+              </div>
+              <div class="mode-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></div>
+            </button>
+
+            <button type="button" data-mode="gay" class="mode-btn flex items-center justify-between py-3 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-left transition active:scale-[0.98]">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-violet-500/15 text-neonViolet flex items-center justify-center text-sm font-bold">♂♂</span>
+                <div>
+                  <div class="text-sm font-semibold text-white">Gay Chat</div>
+                  <div class="text-[11px] text-slate-400">Boys looking to chat with Boys</div>
+                </div>
+              </div>
+              <div class="mode-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></div>
+            </button>
+
+            <button type="button" data-mode="lesbian" class="mode-btn flex items-center justify-between py-3 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-left transition active:scale-[0.98]">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-pink-500/15 text-neonPink flex items-center justify-center text-sm font-bold">♀♀</span>
+                <div>
+                  <div class="text-sm font-semibold text-white">Lesbian Chat</div>
+                  <div class="text-[11px] text-slate-400">Girls looking to chat with Girls</div>
+                </div>
+              </div>
+              <div class="mode-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Smart Match Preview Banner -->
+        <div id="match-preview-box" class="rounded-2xl bg-neonViolet/10 border border-neonViolet/25 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-violet-200">
+          <svg class="w-4 h-4 text-neonViolet shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span id="match-preview-text">Select your identity and chat mode to see who your wheel will match you with.</span>
+        </div>
+
+        <!-- Enter Button -->
+        <button id="btn-enter-lobby" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-neonViolet via-fuchsia-500 to-neonCyan font-bold text-sm text-white shadow-lg shadow-neonViolet/30 hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2">
+          <span>Enter Anonymous Lobby</span>
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Privacy Footer Note -->
+      <div class="mt-auto pt-4 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>100% text-only &amp; private. Chats vanish when you leave.</span>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: LOBBY WITH ROTATING WHEEL & BLURRED USER LIST     -->
+    <!-- ========================================================= -->
+    <section id="view-lobby" class="hidden relative z-10 flex flex-col w-full h-full">
+      <!-- Top Bar -->
+      <header class="flex items-center justify-between px-4 py-3.5 border-b border-white/10 bg-obsidian/80 backdrop-blur-md shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div id="user-avatar-badge" class="w-9 h-9 rounded-full bg-gradient-to-tr from-neonViolet to-neonCyan flex items-center justify-center font-bold text-xs text-white shadow">
+            ME
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span id="lobby-user-name" class="text-xs font-semibold text-white privacy-blur">User</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300">Blurred</span>
+            </div>
+            <div id="lobby-mode-pill" class="text-[11px] text-neonCyan font-medium mt-0.5">Straight • Matching Girls</div>
+          </div>
+        </div>
+        <button id="btn-edit-profile" type="button" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition active:scale-95" title="Change preferences">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Scrollable Lobby Body -->
+      <div class="flex-1 overflow-y-auto custom-scroll px-4 pt-4 pb-6 flex flex-col gap-5">
+        <!-- Rotating Match Wheel Card -->
+        <div class="glass-card rounded-3xl p-4 flex flex-col items-center relative overflow-hidden">
+          <div class="w-full flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Match Wheel</span>
+            <span id="wheel-pool-count" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+              6 Compatible Online
+            </span>
+          </div>
+
+          <!-- Wheel Container + Top Pointer -->
+          <div class="relative w-[240px] h-[240px] flex items-center justify-center my-1">
+            <!-- Top Pointer Triangle -->
+            <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_10px_rgba(236,72,153,0.7)]">
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                <path d="M14 25L3 5H25L14 25Z" fill="#ec4899" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <!-- Outer Neon Ring -->
+            <div class="absolute inset-0 rounded-full border-2 border-neonViolet/40 shadow-[0_0_30px_rgba(139,92,246,0.25)] pointer-events-none"></div>
+            <!-- Canvas for Wheel -->
+            <canvas id="wheel-canvas" class="w-full h-full rounded-full"></canvas>
+            <!-- Center Hub -->
+            <div class="absolute w-12 h-12 rounded-full bg-obsidian border-2 border-white/20 shadow-lg flex items-center justify-center z-10 pointer-events-none">
+              <svg class="w-5 h-5 text-neonCyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Spin Action Button -->
+          <button id="btn-spin-wheel" type="button" class="mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-neonViolet via-neonPink to-neonCyan font-bold text-sm text-white shadow-lg shadow-neonPink/25 hover:brightness-110 active:scale-[0.97] transition disabled:opacity-60 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span id="spin-btn-label">Spin Wheel to Match</span>
+          </button>
+        </div>
+
+        <!-- Live Blurred Active Users List -->
+        <div class="flex flex-col flex-1 min-h-[180px]">
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Active Room Users</h2>
+            </div>
+            <span class="text-[11px] text-slate-400">Names hidden for privacy</span>
+          </div>
+
+          <div id="active-users-list" class="flex flex-col gap-2">
+            <!-- Populated dynamically by JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: SIMPLE ANONYMOUS TEXT CHAT ROOM                   -->
+    <!-- ========================================================= -->
+    <section id="view-chat" class="hidden relative z-10 flex flex-col w-full h-full">
+      <!-- Chat Header -->
+      <header class="flex items-center justify-between px-3.5 py-3 border-b border-white/10 bg-obsidian/90 backdrop-blur-md shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="chat-partner-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-neonViolet to-neonPink flex items-center justify-center font-bold text-sm text-white shrink-0 relative">
+            P
+            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-obsidian"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="chat-partner-name" class="text-sm font-bold text-white privacy-blur truncate">HiddenName</span>
+            </div>
+            <div class="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Anonymous • Online</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Header Actions: Spin Next & Wipe & Exit -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-spin-next" type="button" class="px-2.5 py-2 rounded-xl bg-neonCyan/15 border border-neonCyan/30 text-neonCyan text-xs font-semibold hover:bg-neonCyan/25 active:scale-95 transition flex items-center gap-1" title="Spin for next match">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Spin Next</span>
+          </button>
+          <button id="btn-wipe-chat" type="button" class="px-2.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold hover:bg-rose-500/25 active:scale-95 transition flex items-center gap-1" title="Wipe Chat & Exit">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Wipe &amp; Exit</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages Thread -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto custom-scroll px-3.5 py-4 flex flex-col gap-3">
+        <!-- Populated dynamically -->
+      </div>
+
+      <!-- Typing Indicator -->
+      <div id="typing-indicator" class="hidden px-4 py-1.5 text-[11px] text-slate-400 flex items-center gap-2">
+        <span class="flex gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-neonViolet animate-bounce"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-neonViolet animate-bounce" style="animation-delay: 0.15s"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-neonViolet animate-bounce" style="animation-delay: 0.3s"></span>
+        </span>
+        <span>Match is typing...</span>
+      </div>
+
+      <!-- Text-Only Chat Input Bar -->
+      <div class="p-3 border-t border-white/10 bg-obsidian/95 shrink-0 flex items-center gap-2">
+        <!-- Text Input -->
+        <input
+          id="chat-input"
+          type="text"
+          placeholder="Message anonymously..."
+          autocomplete="off"
+          class="flex-1 rounded-2xl bg-surfaceLight border border-white/10 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neonViolet transition"
+        />
+
+        <!-- Send Text Button -->
+        <button id="btn-send-text" type="button" class="p-3 rounded-2xl bg-gradient-to-tr from-neonViolet to-neonCyan text-white shadow-md hover:brightness-110 active:scale-95 transition shrink-0" title="Send message">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Privacy Wipe Confirmation Modal (Replaces confirm()) -->
+      <div id="wipe-modal" class="hidden absolute inset-0 z-40 bg-obsidian/85 backdrop-blur-md flex items-center justify-center p-5 animate-fade-in">
+        <div class="glass-card w-full rounded-3xl p-5 text-center border border-rose-500/30 animate-slide-up">
+          <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-bold text-white mb-1">Wipe Session &amp; Exit?</h3>
+          <p class="text-xs text-slate-400 mb-5">All messages in this anonymous chat will be permanently erased.</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-wipe-cancel" type="button" class="py-3 rounded-xl bg-white/10 text-xs font-semibold text-slate-200">Keep Chatting</button>
+            <button id="btn-wipe-confirm" type="button" class="py-3 rounded-xl bg-rose-500 text-xs font-bold text-white shadow-lg shadow-rose-500/25">Wipe &amp; Exit</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- APPLICATION LOGIC (ULTRA-LIGHTWEIGHT TEXT-ONLY JS)        -->
+  <!-- ========================================================= -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* ---------------------------------------------------------
+         1. SIMULATED ONLINE USER POOL (FOR WHEEL & LOBBY)
+      --------------------------------------------------------- */
+      const SIMULATED_USERS = [
+        // Girls looking for Straight chat
+        { id: 'u1', name: 'Sophia_M', gender: 'girl', mode: 'straight', color: '#ec4899', grad: 'from-pink-500 to-rose-500', initials: 'SM' },
+        { id: 'u2', name: 'ChloeVibe', gender: 'girl', mode: 'straight', color: '#a855f7', grad: 'from-purple-500 to-indigo-500', initials: 'CV' },
+        { id: 'u3', name: 'Aanya_K', gender: 'girl', mode: 'straight', color: '#06b6d4', grad: 'from-cyan-500 to-blue-500', initials: 'AK' },
+        { id: 'u4', name: 'MiaNight', gender: 'girl', mode: 'straight', color: '#f43f5e', grad: 'from-rose-500 to-orange-500', initials: 'MN' },
+        { id: 'u5', name: 'ElenaSky', gender: 'girl', mode: 'straight', color: '#8b5cf6', grad: 'from-violet-500 to-fuchsia-500', initials: 'ES' },
+        { id: 'u6', name: 'ZaraPulse', gender: 'girl', mode: 'straight', color: '#14b8a6', grad: 'from-teal-500 to-emerald-500', initials: 'ZP' },
+
+        // Boys looking for Straight chat
+        { id: 'u7', name: 'LiamWave', gender: 'boy', mode: 'straight', color: '#3b82f6', grad: 'from-blue-500 to-cyan-500', initials: 'LW' },
+        { id: 'u8', name: 'NoahDrift', gender: 'boy', mode: 'straight', color: '#6366f1', grad: 'from-indigo-500 to-violet-500', initials: 'ND' },
+        { id: 'u9', name: 'Arjun_R', gender: 'boy', mode: 'straight', color: '#10b981', grad: 'from-emerald-500 to-teal-500', initials: 'AR' },
+        { id: 'u10', name: 'LucasEcho', gender: 'boy', mode: 'straight', color: '#f59e0b', grad: 'from-amber-500 to-orange-500', initials: 'LE' },
+        { id: 'u11', name: 'EthanV', gender: 'boy', mode: 'straight', color: '#8b5cf6', grad: 'from-violet-500 to-purple-500', initials: 'EV' },
+        { id: 'u12', name: 'Mateo_99', gender: 'boy', mode: 'straight', color: '#0ea5e9', grad: 'from-sky-500 to-indigo-500', initials: 'M9' },
+
+        // Boys looking for Gay chat
+        { id: 'u13', name: 'JulianArc', gender: 'boy', mode: 'gay', color: '#8b5cf6', grad: 'from-violet-500 to-cyan-500', initials: 'JA' },
+        { id: 'u14', name: 'LeoPrism', gender: 'boy', mode: 'gay', color: '#06b6d4', grad: 'from-cyan-500 to-teal-500', initials: 'LP' },
+        { id: 'u15', name: 'DevonGlow', gender: 'boy', mode: 'gay', color: '#ec4899', grad: 'from-fuchsia-500 to-pink-500', initials: 'DG' },
+        { id: 'u16', name: 'KaiVelvet', gender: 'boy', mode: 'gay', color: '#3b82f6', grad: 'from-blue-500 to-indigo-500', initials: 'KV' },
+        { id: 'u17', name: 'Samir_X', gender: 'boy', mode: 'gay', color: '#10b981', grad: 'from-emerald-500 to-cyan-500', initials: 'SX' },
+        { id: 'u18', name: 'OliverRay', gender: 'boy', mode: 'gay', color: '#f97316', grad: 'from-orange-500 to-rose-500', initials: 'OR' },
+
+        // Girls looking for Lesbian chat
+        { id: 'u19', name: 'LunaBloom', gender: 'girl', mode: 'lesbian', color: '#ec4899', grad: 'from-pink-500 to-fuchsia-500', initials: 'LB' },
+        { id: 'u20', name: 'AriaNova', gender: 'girl', mode: 'lesbian', color: '#a855f7', grad: 'from-purple-500 to-pink-500', initials: 'AN' },
+        { id: 'u21', name: 'JadeWhisper', gender: 'girl', mode: 'lesbian', color: '#14b8a6', grad: 'from-teal-500 to-cyan-500', initials: 'JW' },
+        { id: 'u22', name: 'RubyStar', gender: 'girl', mode: 'lesbian', color: '#f43f5e', grad: 'from-rose-500 to-pink-500', initials: 'RS' },
+        { id: 'u23', name: 'NoraHaze', gender: 'girl', mode: 'lesbian', color: '#8b5cf6', grad: 'from-violet-500 to-indigo-500', initials: 'NH' },
+        { id: 'u24', name: 'CleoMoon', gender: 'girl', mode: 'lesbian', color: '#f59e0b', grad: 'from-amber-500 to-pink-500', initials: 'CM' },
+      ];
+
+      const CONVERSATION_REPLIES = [
+        "Hey! Glad the wheel matched us 😊",
+        "I love how fast and private this is—no signups or awkward profiles.",
+        "Where are you chatting from tonight? Keeping it anonymous of course 😉",
+        "The wheel actually picked well this time 😂 What are you up to right now?",
+        "Totally get that. Sometimes you just want to text a stranger with zero judgment.",
+        "Haha fair enough! What's been on your mind today?",
+        "That's actually really cool. Tell me more!",
+        "If you could teleport anywhere right now, where would you go?"
+      ];
+
+      /* ---------------------------------------------------------
+         2. APPLICATION STATE
+      --------------------------------------------------------- */
+      const state = {
+        view: 'signup',
+        user: {
+          name: '',
+          gender: null, // 'boy' | 'girl'
+          mode: null,   // 'straight' | 'gay' | 'lesbian'
+        },
+        compatibleUsers: [],
+        wheelAngle: 0,
+        isSpinning: false,
+        matchedPartner: null,
+
+        // Text Chat State
+        messages: [],
+        replyIndex: 0,
+        replyTimeoutId: null,
+      };
+
+      /* ---------------------------------------------------------
+         3. DOM ELEMENT REFERENCES
+      --------------------------------------------------------- */
+      const views = {
+        signup: document.getElementById('view-signup'),
+        lobby: document.getElementById('view-lobby'),
+        chat: document.getElementById('view-chat'),
+      };
+
+      const el = {
+        toastContainer: document.getElementById('toast-container'),
+        inputName: document.getElementById('input-name'),
+        genderBtns: document.querySelectorAll('.gender-btn'),
+        modeBtns: document.querySelectorAll('.mode-btn'),
+        matchPreviewText: document.getElementById('match-preview-text'),
+        btnEnterLobby: document.getElementById('btn-enter-lobby'),
+
+        // Lobby
+        userAvatarBadge: document.getElementById('user-avatar-badge'),
+        lobbyUserName: document.getElementById('lobby-user-name'),
+        lobbyModePill: document.getElementById('lobby-mode-pill'),
+        btnEditProfile: document.getElementById('btn-edit-profile'),
+        wheelPoolCount: document.getElementById('wheel-pool-count'),
+        wheelCanvas: document.getElementById('wheel-canvas'),
+        btnSpinWheel: document.getElementById('btn-spin-wheel'),
+        spinBtnLabel: document.getElementById('spin-btn-label'),
+        activeUsersList: document.getElementById('active-users-list'),
+
+        // Chat Room
+        chatPartnerAvatar: document.getElementById('chat-partner-avatar'),
+        chatPartnerName: document.getElementById('chat-partner-name'),
+        btnSpinNext: document.getElementById('btn-spin-next'),
+        btnWipeChat: document.getElementById('btn-wipe-chat'),
+        chatMessages: document.getElementById('chat-messages'),
+        typingIndicator: document.getElementById('typing-indicator'),
+        chatInput: document.getElementById('chat-input'),
+        btnSendText: document.getElementById('btn-send-text'),
+
+        // Wipe Modal
+        wipeModal: document.getElementById('wipe-modal'),
+        btnWipeCancel: document.getElementById('btn-wipe-cancel'),
+        btnWipeConfirm: document.getElementById('btn-wipe-confirm'),
+      };
+
+      /* ---------------------------------------------------------
+         4. SOUND FX SYNTHESIZER (WEB AUDIO API — NO EXTERNAL URLS)
+      --------------------------------------------------------- */
+      let fxCtx = null;
+      function getFxContext() {
+        try {
+          if (!fxCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) fxCtx = new AudioCtx();
+          }
+          if (fxCtx && fxCtx.state === 'suspended') fxCtx.resume();
+          return fxCtx;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration = 0.08, type = 'sine', volume = 0.08) {
+        const ctx = getFxContext();
+        if (!ctx) return;
+        try {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, ctx.currentTime);
+          gain.gain.setValueAtTime(volume, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + duration);
+        } catch (e) { /* Ignore audio errors */ }
+      }
+
+      function playMatchChime() {
+        playTone(523.25, 0.14, 'triangle', 0.1);
+        setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.1), 100);
+        setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.12), 200);
+      }
+
+      /* ---------------------------------------------------------
+         5. UTILITY FUNCTIONS (TOASTS & VIEW SWITCHING)
+      --------------------------------------------------------- */
+      function showToast(message, type = 'info') {
+        const colors = {
+          info: 'bg-surfaceLight/95 border-neonViolet/40 text-violet-100',
+          success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+          warn: 'bg-amber-950/95 border-amber-500/40 text-amber-100',
+          error: 'bg-rose-950/95 border-rose-500/40 text-rose-100',
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-semibold backdrop-blur-md animate-slide-up ${colors[type] || colors.info}`;
+        toast.textContent = message;
+        el.toastContainer.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-8px)';
+          toast.style.transition = 'all 0.25s ease';
+          setTimeout(() => toast.remove(), 260);
+        }, 2800);
+      }
+
+      function formatTime(totalSec) {
+        const m = Math.floor(totalSec / 60);
+        const s = totalSec % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      function switchView(targetView) {
+        state.view = targetView;
+        Object.keys(views).forEach((key) => {
+          views[key].classList.toggle('hidden', key !== targetView);
+        });
+      }
+
+      function getModeLabel(mode) {
+        if (mode === 'straight') return 'Straight';
+        if (mode === 'gay') return 'Gay Chat';
+        if (mode === 'lesbian') return 'Lesbian Chat';
+        return mode;
+      }
+
+      /* ---------------------------------------------------------
+         6. STEP 1: SIGN-UP LOGIC & SMART VALIDATION
+      --------------------------------------------------------- */
+      function updateSignUpUI() {
+        // Highlight selected gender button
+        el.genderBtns.forEach((btn) => {
+          const active = btn.dataset.gender === state.user.gender;
+          btn.classList.toggle('border-neonViolet', active);
+          btn.classList.toggle('bg-neonViolet/20', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('shadow-md', active);
+        });
+
+        // Highlight selected mode button
+        el.modeBtns.forEach((btn) => {
+          const active = btn.dataset.mode === state.user.mode;
+          btn.classList.toggle('border-neonCyan', active);
+          btn.classList.toggle('bg-neonCyan/10', active);
+          const check = btn.querySelector('.mode-check');
+          if (active) {
+            check.classList.add('bg-neonCyan', 'border-neonCyan');
+            check.innerHTML = '<svg class="w-3 h-3 text-obsidian" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+          } else {
+            check.classList.remove('bg-neonCyan', 'border-neonCyan');
+            check.innerHTML = '';
+          }
+        });
+
+        // Smart match guidance text
+        const { gender, mode } = state.user;
+        if (!gender && !mode) {
+          el.matchPreviewText.textContent = 'Select your identity and chat mode to see who your wheel will match you with.';
+        } else if (gender && !mode) {
+          el.matchPreviewText.textContent = `You selected ${gender === 'boy' ? 'Boy' : 'Girl'}. Now choose your preferred chat mode.`;
+        } else if (!gender && mode) {
+          el.matchPreviewText.textContent = `You selected ${getModeLabel(mode)}. Now select your identity above.`;
+        } else {
+          if (mode === 'straight') {
+            el.matchPreviewText.innerHTML = gender === 'boy'
+              ? '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Girls</strong> looking for Straight chat.'
+              : '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Boys</strong> looking for Straight chat.';
+          } else if (mode === 'gay') {
+            el.matchPreviewText.innerHTML = '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Boys</strong> looking for Gay chat.';
+          } else if (mode === 'lesbian') {
+            el.matchPreviewText.innerHTML = '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Girls</strong> looking for Lesbian chat.';
+          }
+        }
+      }
+
+      el.genderBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.user.gender = btn.dataset.gender;
+          // Auto-align incompatible mode if previously selected
+          if (state.user.gender === 'boy' && state.user.mode === 'lesbian') {
+            state.user.mode = 'gay';
+            showToast('Switched chat mode to Gay Chat for Boy identity.', 'info');
+          } else if (state.user.gender === 'girl' && state.user.mode === 'gay') {
+            state.user.mode = 'lesbian';
+            showToast('Switched chat mode to Lesbian Chat for Girl identity.', 'info');
+          }
+          updateSignUpUI();
+        });
+      });
+
+      el.modeBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosenMode = btn.dataset.mode;
+          state.user.mode = chosenMode;
+          // Smartly sync identity for Gay / Lesbian rooms so the wheel always matches accurately
+          if (chosenMode === 'gay' && state.user.gender !== 'boy') {
+            state.user.gender = 'boy';
+            showToast('Identity set to Boy for Gay Chat matching.', 'info');
+          } else if (chosenMode === 'lesbian' && state.user.gender !== 'girl') {
+            state.user.gender = 'girl';
+            showToast('Identity set to Girl for Lesbian Chat matching.', 'info');
+          }
+          updateSignUpUI();
+        });
+      });
+
+      el.btnEnterLobby.addEventListener('click', () => {
+        const nameVal = el.inputName.value.trim();
+        if (!nameVal) {
+          showToast('Please enter a display name (it will be blurred).', 'warn');
+          el.inputName.focus();
+          return;
+        }
+        if (!state.user.gender) {
+          showToast('Please select Boy or Girl.', 'warn');
+          return;
+        }
+        if (!state.user.mode) {
+          showToast('Please select your chat mode preference.', 'warn');
+          return;
+        }
+
+        state.user.name = nameVal;
+        enterLobby();
+      });
+
+      /* ---------------------------------------------------------
+         7. STEP 2: LOBBY, BLURRED LIST & ROTATING WHEEL
+      --------------------------------------------------------- */
+      function getCompatiblePool() {
+        const { gender, mode } = state.user;
+        if (mode === 'straight') {
+          const targetGender = gender === 'boy' ? 'girl' : 'boy';
+          return SIMULATED_USERS.filter((u) => u.mode === 'straight' && u.gender === targetGender);
+        }
+        if (mode === 'gay') {
+          return SIMULATED_USERS.filter((u) => u.mode === 'gay' && u.gender === 'boy');
+        }
+        if (mode === 'lesbian') {
+          return SIMULATED_USERS.filter((u) => u.mode === 'lesbian' && u.gender === 'girl');
+        }
+        return [];
+      }
+
+      function enterLobby() {
+        state.compatibleUsers = getCompatiblePool();
+
+        // Populate top lobby header
+        const initials = state.user.name.slice(0, 2).toUpperCase();
+        el.userAvatarBadge.textContent = initials;
+        el.lobbyUserName.textContent = state.user.name;
+
+        let targetDesc = '';
+        if (state.user.mode === 'straight') {
+          targetDesc = state.user.gender === 'boy' ? 'Straight • Matching Girls' : 'Straight • Matching Boys';
+        } else if (state.user.mode === 'gay') {
+          targetDesc = 'Gay Chat • Matching Boys';
+        } else {
+          targetDesc = 'Lesbian Chat • Matching Girls';
+        }
+        el.lobbyModePill.textContent = targetDesc;
+        el.wheelPoolCount.textContent = `${state.compatibleUsers.length} Compatible Online`;
+
+        renderActiveUsersList();
+        switchView('lobby');
+        // Draw wheel after layout is visible
+        requestAnimationFrame(() => {
+          resizeWheelCanvas();
+          drawWheel();
+        });
+      }
+
+      function renderActiveUsersList() {
+        // Show compatible users first, followed by other active users in the room
+        const others = SIMULATED_USERS.filter((u) => !state.compatibleUsers.includes(u));
+        const ordered = [...state.compatibleUsers, ...others.slice(0, 6)];
+
+        el.activeUsersList.innerHTML = '';
+        ordered.forEach((u) => {
+          const isMatchable = state.compatibleUsers.includes(u);
+          const badgeStyle = u.mode === 'gay'
+            ? 'bg-violet-500/15 text-violet-300 border-violet-500/25'
+            : u.mode === 'lesbian'
+              ? 'bg-pink-500/15 text-pink-300 border-pink-500/25'
+              : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25';
+
+          const row = document.createElement('div');
+          row.className = 'glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between';
+          row.innerHTML = `
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="relative w-9 h-9 rounded-full bg-gradient-to-tr ${u.grad} flex items-center justify-center text-xs font-bold text-white shrink-0">
+                ${u.initials}
+                <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-obsidian"></span>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold text-slate-100 privacy-blur">${u.name}</span>
+                  ${isMatchable ? '<span class="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">On Wheel</span>' : ''}
+                </div>
+                <div class="text-[11px] text-slate-400">${u.gender === 'boy' ? 'Boy' : 'Girl'} • Online Now</div>
+              </div>
+            </div>
+            <span class="text-[10px] font-semibold px-2.5 py-1 rounded-full border shrink-0 ${badgeStyle}">
+              ${getModeLabel(u.mode)}
+            </span>
+          `;
+          el.activeUsersList.appendChild(row);
+        });
+      }
+
+      // Responsive Canvas sizing for crisp Retina wheel rendering
+      function resizeWheelCanvas() {
+        const canvas = el.wheelCanvas;
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = rect.width * dpr;
+        canvas.height = rect.height * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawWheel() {
+        const canvas = el.wheelCanvas;
+        const rect = canvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const ctx = canvas.getContext('2d');
+        const size = rect.width;
+        const cx = size / 2;
+        const cy = size / 2;
+        const radius = size / 2 - 4;
+        const items = state.compatibleUsers;
+        const count = items.length;
+        if (!count) return;
+
+        const sliceArc = (Math.PI * 2) / count;
+        ctx.clearRect(0, 0, size, size);
+
+        items.forEach((item, i) => {
+          const startAngle = state.wheelAngle + i * sliceArc;
+          const endAngle = startAngle + sliceArc;
+
+          // Slice fill
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radius, startAngle, endAngle);
+          ctx.closePath();
+          ctx.fillStyle = item.color;
+          ctx.globalAlpha = 0.85;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+
+          // Slice divider line
+          ctx.strokeStyle = 'rgba(7, 8, 13, 0.85)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Anonymous label along slice radius (blurred-style mystery badge)
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.rotate(startAngle + sliceArc / 2);
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+
+          // Subtle redacted pill on slice
+          ctx.fillStyle = 'rgba(7, 8, 13, 0.45)';
+          ctx.beginPath();
+          ctx.roundRect(radius * 0.34, -11, radius * 0.56, 22, 11);
+          ctx.fill();
+
+          // Blurred-effect anonymous text (using shadow blur so real name stays hidden)
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.font = '700 11px Inter, sans-serif';
+          ctx.fillText(`Anon #${i + 1}`, radius - 14, 0);
+          ctx.restore();
+        });
+      }
+
+      function spinWheel() {
+        if (state.isSpinning || state.compatibleUsers.length === 0) return;
+        state.isSpinning = true;
+        el.btnSpinWheel.disabled = true;
+        el.spinBtnLabel.textContent = 'Spinning...';
+
+        const count = state.compatibleUsers.length;
+        const sliceArc = (Math.PI * 2) / count;
+
+        // Pick a random winning slice
+        const winnerIndex = Math.floor(Math.random() * count);
+
+        // Pointer is at -Math.PI / 2 (12 o'clock). Calculate target angle so winner lands cleanly under pointer.
+        const fullRotations = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+        const sliceCenterOffset = winnerIndex * sliceArc + sliceArc / 2;
+        const jitter = (Math.random() - 0.5) * (sliceArc * 0.5);
+        const startAngle = state.wheelAngle;
+        const normalizedStart = ((startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        const targetMod = ((-Math.PI / 2) - sliceCenterOffset + jitter + Math.PI * 4) % (Math.PI * 2);
+        let delta = targetMod - normalizedStart;
+        if (delta < 0) delta += Math.PI * 2;
+        const totalDelta = fullRotations + delta;
+
+        const duration = 3600;
+        const startTime = performance.now();
+        let lastTickSlice = -1;
+
+        function animate(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(elapsed / duration, 1);
+          // Smooth cubic ease-out
+          const eased = 1 - Math.pow(1 - progress, 3);
+          state.wheelAngle = startAngle + totalDelta * eased;
+          drawWheel();
+
+          // Play subtle tick sound as slices pass the top pointer
+          const currentPointerAngle = (((-Math.PI / 2) - state.wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+          const currentSlice = Math.floor(currentPointerAngle / sliceArc);
+          if (currentSlice !== lastTickSlice) {
+            lastTickSlice = currentSlice;
+            playTone(620 + (currentSlice % 3) * 60, 0.03, 'sine', 0.04);
+          }
+
+          if (progress < 1) {
+            requestAnimationFrame(animate);
+          } else {
+            state.isSpinning = false;
+            el.btnSpinWheel.disabled = false;
+            el.spinBtnLabel.textContent = 'Spin Wheel to Match';
+            onWheelLanded(state.compatibleUsers[winnerIndex]);
+          }
+        }
+        requestAnimationFrame(animate);
+      }
+
+      function onWheelLanded(partner) {
+        state.matchedPartner = partner;
+        playMatchChime();
+        showToast('Match found! Opening anonymous chat...', 'success');
+
+        // Immediately transition into the anonymous text chat after a brief beat
+        setTimeout(() => {
+          if (state.matchedPartner && state.matchedPartner.id === partner.id) {
+            openAnonymousChat();
+          }
+        }, 650);
+      }
+
+      el.btnSpinWheel.addEventListener('click', spinWheel);
+      el.btnEditProfile.addEventListener('click', () => switchView('signup'));
+
+      /* ---------------------------------------------------------
+         8. STEP 3: SIMPLE ANONYMOUS TEXT CHAT ROOM
+      --------------------------------------------------------- */
+      function openAnonymousChat() {
+        const partner = state.matchedPartner;
+        if (!partner) return;
+
+        el.chatPartnerAvatar.className = `w-10 h-10 rounded-full bg-gradient-to-tr ${partner.grad} flex items-center justify-center font-bold text-sm text-white shrink-0 relative`;
+        el.chatPartnerAvatar.innerHTML = `${partner.initials}<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-obsidian"></span>`;
+        el.chatPartnerName.textContent = partner.name;
+
+        // Reset session chat history
+        clearTimeout(state.replyTimeoutId);
+        state.messages = [];
+        state.replyIndex = 0;
+        el.chatMessages.innerHTML = '';
+        el.typingIndicator.classList.add('hidden');
+
+        addSystemMessage('Matched anonymously! Identities stay blurred and nothing is saved.');
+        switchView('chat');
+
+        // Partner sends a quick opening message
+        simulatePartnerReply("Hey! Just got matched with you on the wheel 😊 How's it going?");
+      }
+
+      function addSystemMessage(text) {
+        const div = document.createElement('div');
+        div.className = 'self-center text-center max-w-[85%] px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300 my-1 animate-fade-in';
+        div.textContent = text;
+        el.chatMessages.appendChild(div);
+        scrollChatToBottom();
+      }
+
+      function scrollChatToBottom() {
+        el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+      }
+
+      function appendTextMessage(sender, text) {
+        const isMe = sender === 'me';
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const wrapper = document.createElement('div');
+        wrapper.className = `flex flex-col max-w-[80%] animate-slide-up ${isMe ? 'self-end items-end' : 'self-start items-start'}`;
+
+        const bubble = document.createElement('div');
+        bubble.className = isMe
+          ? 'px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-tr from-neonViolet to-indigo-600 text-white text-sm shadow-md break-words'
+          : 'px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-surfaceLight border border-white/10 text-slate-100 text-sm shadow-md break-words';
+        bubble.textContent = text;
+
+        const meta = document.createElement('span');
+        meta.className = 'text-[10px] text-slate-500 mt-1 px-1';
+        meta.textContent = timeStr;
+
+        wrapper.appendChild(bubble);
+        wrapper.appendChild(meta);
+        el.chatMessages.appendChild(wrapper);
+        scrollChatToBottom();
+      }
+
+      function simulatePartnerReply(customText = null) {
+        el.typingIndicator.classList.remove('hidden');
+        scrollChatToBottom();
+
+        clearTimeout(state.replyTimeoutId);
+        const delay = 950 + Math.random() * 900;
+        state.replyTimeoutId = setTimeout(() => {
+          if (state.view !== 'chat') return;
+          el.typingIndicator.classList.add('hidden');
+
+          const reply = customText || CONVERSATION_REPLIES[state.replyIndex % CONVERSATION_REPLIES.length];
+          state.replyIndex++;
+          appendTextMessage('partner', reply);
+          playTone(720, 0.06, 'sine', 0.04);
+        }, delay);
+      }
+
+      function handleSendText() {
+        const text = el.chatInput.value.trim();
+        if (!text) return;
+        el.chatInput.value = '';
+        appendTextMessage('me', text);
+        simulatePartnerReply();
+      }
+
+      el.btnSendText.addEventListener('click', handleSendText);
+      el.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleSendText();
+        }
+      });
+
+      /* ---------------------------------------------------------
+         9. SPIN NEXT, PRIVACY WIPE & RESIZE HANDLER
+      --------------------------------------------------------- */
+      function clearCurrentChat() {
+        clearTimeout(state.replyTimeoutId);
+        el.typingIndicator.classList.add('hidden');
+        state.matchedPartner = null;
+        state.messages = [];
+        el.chatMessages.innerHTML = '';
+      }
+
+      // Spin Next: instantly wipe current chat, return to wheel, and spin for a new match
+      el.btnSpinNext.addEventListener('click', () => {
+        clearCurrentChat();
+        switchView('lobby');
+        requestAnimationFrame(() => {
+          resizeWheelCanvas();
+          drawWheel();
+          spinWheel();
+        });
+      });
+
+      el.btnWipeChat.addEventListener('click', () => {
+        el.wipeModal.classList.remove('hidden');
+      });
+      el.btnWipeCancel.addEventListener('click', () => {
+        el.wipeModal.classList.add('hidden');
+      });
+      el.btnWipeConfirm.addEventListener('click', () => {
+        el.wipeModal.classList.add('hidden');
+        clearCurrentChat();
+        showToast('Session wiped cleanly.', 'success');
+        switchView('lobby');
+        requestAnimationFrame(() => {
+          resizeWheelCanvas();
+          drawWheel();
+        });
+      });
+
+      window.addEventListener('resize', () => {
+        if (state.view === 'lobby') {
+          resizeWheelCanvas();
+          drawWheel();
+        }
+      });
+
+      // Initialize default UI state
+      updateSignUpUI();
+    })();
+  </script>
+</body>
+</html>
