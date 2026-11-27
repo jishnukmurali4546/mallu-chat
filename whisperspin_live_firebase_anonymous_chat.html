@@ -1,0 +1,1398 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WhisperSpin — Live Anonymous Spin Chat</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#07080d',
+            surface: '#11131e',
+            surfaceLight: '#1a1d2e',
+            neonViolet: '#8b5cf6',
+            neonCyan: '#06b6d4',
+            neonPink: '#ec4899',
+          },
+          animation: {
+            'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            'fade-in': 'fadeIn 0.3s ease-out forwards',
+            'slide-up': 'slideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+          },
+          keyframes: {
+            fadeIn: {
+              '0%': { opacity: '0' },
+              '100%': { opacity: '1' },
+            },
+            slideUp: {
+              '0%': { opacity: '0', transform: 'translateY(16px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Base mobile-first reset & smooth scrolling */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #040508;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: none;
+    }
+
+    /* Custom subtle scrollbars inside mobile container */
+    .custom-scroll::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(139, 92, 246, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Strict privacy blur for usernames */
+    .privacy-blur {
+      filter: blur(5.5px);
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+
+    /* Glassmorphism utility */
+    .glass-card {
+      background: rgba(20, 23, 38, 0.72);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Mobile-exclusive outer frame styling on desktop (>500px) */
+    @media (min-width: 501px) {
+      body {
+        background: radial-gradient(circle at 20% 20%, rgba(139, 92, 246, 0.14), transparent 45%),
+                    radial-gradient(circle at 80% 80%, rgba(6, 182, 212, 0.12), transparent 45%),
+                    #040508;
+      }
+      #mobile-shell {
+        max-width: 420px;
+        height: min(860px, 94vh);
+        border-radius: 2.5rem;
+        border: 7px solid #181a27;
+        box-shadow: 0 25px 70px -15px rgba(0, 0, 0, 0.85),
+                    0 0 0 1px rgba(255, 255, 255, 0.08),
+                    0 0 40px rgba(139, 92, 246, 0.15);
+      }
+    }
+
+    @media (max-width: 500px) {
+      #desktop-badge {
+        display: none !important;
+      }
+      #mobile-shell {
+        width: 100vw;
+        height: 100dvh;
+        max-width: 100vw;
+        border-radius: 0;
+        border: none;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center w-full h-full select-none">
+
+  <!-- Desktop-only subtle notice indicating mobile-exclusive design -->
+  <div id="desktop-badge" class="hidden sm:flex items-center gap-2 mb-3 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 text-xs text-slate-400">
+    <span class="w-2 h-2 rounded-full bg-neonCyan animate-pulse"></span>
+    <span><strong class="text-slate-200">WhisperSpin Mobile</strong> — Live Firebase Edition</span>
+  </div>
+
+  <!-- Main Mobile Application Viewport Container -->
+  <div id="mobile-shell" class="relative w-full h-full bg-obsidian overflow-hidden flex flex-col">
+
+    <!-- Ambient Background Glows -->
+    <div class="pointer-events-none absolute -top-24 -left-24 w-64 h-64 rounded-full bg-neonViolet/20 blur-3xl"></div>
+    <div class="pointer-events-none absolute -bottom-24 -right-24 w-64 h-64 rounded-full bg-neonCyan/15 blur-3xl"></div>
+
+    <!-- Custom In-App Toast Notification (Replaces alert()) -->
+    <div id="toast-container" class="pointer-events-none absolute top-4 left-4 right-4 z-50 flex flex-col gap-2 items-center"></div>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 1: SIMPLE SIGN-UP SCREEN                             -->
+    <!-- ========================================================= -->
+    <section id="view-signup" class="relative z-10 flex flex-col w-full h-full px-5 pt-7 pb-6 overflow-y-auto custom-scroll">
+      <!-- Brand Header -->
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-neonViolet via-neonPink to-neonCyan p-[2px] shadow-lg shadow-neonViolet/30 mb-3">
+          <div class="w-full h-full rounded-[14px] bg-obsidian flex items-center justify-center">
+            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-white via-violet-200 to-cyan-200 bg-clip-text text-transparent">
+          WhisperSpin
+        </h1>
+        <p class="text-xs text-slate-400 mt-1 max-w-[270px]">
+          Spin, match, and chat live anonymously. No accounts, no saved history, blurred identities.
+        </p>
+        <!-- Live Connection Status Pill -->
+        <div id="connection-pill" class="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-[11px] text-slate-300">
+          <span id="connection-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="connection-text">Connecting to live server...</span>
+        </div>
+      </div>
+
+      <!-- Sign-up Form Card -->
+      <div class="glass-card rounded-3xl p-5 flex flex-col gap-5 shadow-xl">
+        <!-- Display Name Input -->
+        <div>
+          <label for="input-name" class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">
+            <span>Display Name</span>
+            <span class="text-[11px] font-normal normal-case text-neonCyan flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
+              </svg>
+              Blurred for privacy
+            </span>
+          </label>
+          <input
+            id="input-name"
+            type="text"
+            maxlength="20"
+            placeholder="Enter a nickname..."
+            autocomplete="off"
+            class="w-full rounded-2xl bg-obsidian/80 border border-white/10 px-4 py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neonViolet focus:ring-2 focus:ring-neonViolet/30 transition"
+          />
+          <p class="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+            Other users will only see your name <span class="privacy-blur text-slate-200 px-1">HiddenName</span> blurred in the lobby and chat.
+          </p>
+        </div>
+
+        <!-- Identity Selection -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Your Identity</span>
+          <div class="grid grid-cols-2 gap-3">
+            <button type="button" data-gender="boy" class="gender-btn group flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-sm font-semibold text-slate-300 transition active:scale-95">
+              <span class="text-lg">♂️</span>
+              <span>Boy</span>
+            </button>
+            <button type="button" data-gender="girl" class="gender-btn group flex items-center justify-center gap-2.5 py-3.5 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-sm font-semibold text-slate-300 transition active:scale-95">
+              <span class="text-lg">♀️</span>
+              <span>Girl</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Chat Mode / Preference Selection -->
+        <div>
+          <span class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-2">Chat Mode Preference</span>
+          <div class="flex flex-col gap-2.5">
+            <button type="button" data-mode="straight" class="mode-btn flex items-center justify-between py-3 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-left transition active:scale-[0.98]">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-cyan-500/15 text-neonCyan flex items-center justify-center text-sm font-bold">⇄</span>
+                <div>
+                  <div class="text-sm font-semibold text-white">Boy / Girl (Straight)</div>
+                  <div class="text-[11px] text-slate-400">Match with the opposite gender</div>
+                </div>
+              </div>
+              <div class="mode-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></div>
+            </button>
+
+            <button type="button" data-mode="gay" class="mode-btn flex items-center justify-between py-3 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-left transition active:scale-[0.98]">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-violet-500/15 text-neonViolet flex items-center justify-center text-sm font-bold">♂♂</span>
+                <div>
+                  <div class="text-sm font-semibold text-white">Gay Chat</div>
+                  <div class="text-[11px] text-slate-400">Boys looking to chat with Boys</div>
+                </div>
+              </div>
+              <div class="mode-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></div>
+            </button>
+
+            <button type="button" data-mode="lesbian" class="mode-btn flex items-center justify-between py-3 px-4 rounded-2xl border border-white/10 bg-obsidian/70 text-left transition active:scale-[0.98]">
+              <div class="flex items-center gap-3">
+                <span class="w-8 h-8 rounded-xl bg-pink-500/15 text-neonPink flex items-center justify-center text-sm font-bold">♀♀</span>
+                <div>
+                  <div class="text-sm font-semibold text-white">Lesbian Chat</div>
+                  <div class="text-[11px] text-slate-400">Girls looking to chat with Girls</div>
+                </div>
+              </div>
+              <div class="mode-check w-5 h-5 rounded-full border border-white/20 flex items-center justify-center"></div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Smart Match Preview Banner -->
+        <div id="match-preview-box" class="rounded-2xl bg-neonViolet/10 border border-neonViolet/25 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-violet-200">
+          <svg class="w-4 h-4 text-neonViolet shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span id="match-preview-text">Select your identity and chat mode to see who your wheel will match you with.</span>
+        </div>
+
+        <!-- Enter Button -->
+        <button id="btn-enter-lobby" type="button" class="w-full py-4 rounded-2xl bg-gradient-to-r from-neonViolet via-fuchsia-500 to-neonCyan font-bold text-sm text-white shadow-lg shadow-neonViolet/30 hover:brightness-110 active:scale-[0.98] transition flex items-center justify-center gap-2 disabled:opacity-60">
+          <span id="enter-btn-text">Enter Anonymous Lobby</span>
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Privacy Footer Note -->
+      <div class="mt-auto pt-4 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>100% text-only &amp; private. Chats are deleted from server on exit.</span>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 2: LOBBY WITH ROTATING WHEEL & BLURRED USER LIST     -->
+    <!-- ========================================================= -->
+    <section id="view-lobby" class="hidden relative z-10 flex flex-col w-full h-full">
+      <!-- Top Bar -->
+      <header class="flex items-center justify-between px-4 py-3.5 border-b border-white/10 bg-obsidian/80 backdrop-blur-md shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div id="user-avatar-badge" class="w-9 h-9 rounded-full bg-gradient-to-tr from-neonViolet to-neonCyan flex items-center justify-center font-bold text-xs text-white shadow">
+            ME
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span id="lobby-user-name" class="text-xs font-semibold text-white privacy-blur">User</span>
+              <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-white/10 text-slate-300">Blurred</span>
+            </div>
+            <div id="lobby-mode-pill" class="text-[11px] text-neonCyan font-medium mt-0.5">Straight • Matching Girls</div>
+          </div>
+        </div>
+        <button id="btn-edit-profile" type="button" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 transition active:scale-95" title="Change preferences">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Scrollable Lobby Body -->
+      <div class="flex-1 overflow-y-auto custom-scroll px-4 pt-4 pb-6 flex flex-col gap-5">
+        <!-- Rotating Match Wheel Card -->
+        <div class="glass-card rounded-3xl p-4 flex flex-col items-center relative overflow-hidden">
+          <div class="w-full flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Match Wheel</span>
+            <span id="wheel-pool-count" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+              0 Compatible Online
+            </span>
+          </div>
+
+          <!-- Wheel Container + Top Pointer -->
+          <div class="relative w-[240px] h-[240px] flex items-center justify-center my-1">
+            <!-- Top Pointer Triangle -->
+            <div class="absolute -top-2 left-1/2 -translate-x-1/2 z-20 drop-shadow-[0_4px_10px_rgba(236,72,153,0.7)]">
+              <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+                <path d="M14 25L3 5H25L14 25Z" fill="#ec4899" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <!-- Outer Neon Ring -->
+            <div class="absolute inset-0 rounded-full border-2 border-neonViolet/40 shadow-[0_0_30px_rgba(139,92,246,0.25)] pointer-events-none"></div>
+            <!-- Canvas for Wheel -->
+            <canvas id="wheel-canvas" class="w-full h-full rounded-full"></canvas>
+            <!-- Center Hub -->
+            <div class="absolute w-12 h-12 rounded-full bg-obsidian border-2 border-white/20 shadow-lg flex items-center justify-center z-10 pointer-events-none">
+              <svg class="w-5 h-5 text-neonCyan" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+            </div>
+          </div>
+
+          <!-- Spin Action Button -->
+          <button id="btn-spin-wheel" type="button" class="mt-3 w-full py-3.5 rounded-2xl bg-gradient-to-r from-neonViolet via-neonPink to-neonCyan font-bold text-sm text-white shadow-lg shadow-neonPink/25 hover:brightness-110 active:scale-[0.97] transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span id="spin-btn-label">Waiting for Matches...</span>
+          </button>
+        </div>
+
+        <!-- Live Blurred Active Users List -->
+        <div class="flex flex-col flex-1 min-h-[180px]">
+          <div class="flex items-center justify-between mb-2.5 px-1">
+            <div class="flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Online Users</h2>
+            </div>
+            <span class="text-[11px] text-slate-400">Names hidden for privacy</span>
+          </div>
+
+          <div id="active-users-list" class="flex flex-col gap-2">
+            <!-- Populated live from Firebase -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- VIEW 3: LIVE ANONYMOUS TEXT CHAT ROOM                     -->
+    <!-- ========================================================= -->
+    <section id="view-chat" class="hidden relative z-10 flex flex-col w-full h-full">
+      <!-- Chat Header -->
+      <header class="flex items-center justify-between px-3.5 py-3 border-b border-white/10 bg-obsidian/90 backdrop-blur-md shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div id="chat-partner-avatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-neonViolet to-neonPink flex items-center justify-center font-bold text-sm text-white shrink-0 relative">
+            P
+            <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-obsidian"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="chat-partner-name" class="text-sm font-bold text-white privacy-blur truncate">HiddenName</span>
+            </div>
+            <div class="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Live • Anonymous</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Header Actions: Spin Next & Wipe & Exit -->
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btn-spin-next" type="button" class="px-2.5 py-2 rounded-xl bg-neonCyan/15 border border-neonCyan/30 text-neonCyan text-xs font-semibold hover:bg-neonCyan/25 active:scale-95 transition flex items-center gap-1" title="Spin for next match">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Spin Next</span>
+          </button>
+          <button id="btn-wipe-chat" type="button" class="px-2.5 py-2 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs font-semibold hover:bg-rose-500/25 active:scale-95 transition flex items-center gap-1" title="Wipe Chat & Exit">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span>Wipe &amp; Exit</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages Thread -->
+      <div id="chat-messages" class="flex-1 overflow-y-auto custom-scroll px-3.5 py-4 flex flex-col gap-3">
+        <!-- Populated live from Firebase -->
+      </div>
+
+      <!-- Typing Indicator -->
+      <div id="typing-indicator" class="hidden px-4 py-1.5 text-[11px] text-slate-400 flex items-center gap-2">
+        <span class="flex gap-1">
+          <span class="w-1.5 h-1.5 rounded-full bg-neonViolet animate-bounce"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-neonViolet animate-bounce" style="animation-delay: 0.15s"></span>
+          <span class="w-1.5 h-1.5 rounded-full bg-neonViolet animate-bounce" style="animation-delay: 0.3s"></span>
+        </span>
+        <span>Match is typing...</span>
+      </div>
+
+      <!-- Text-Only Chat Input Bar -->
+      <div class="p-3 border-t border-white/10 bg-obsidian/95 shrink-0 flex items-center gap-2">
+        <input
+          id="chat-input"
+          type="text"
+          placeholder="Message anonymously..."
+          autocomplete="off"
+          class="flex-1 rounded-2xl bg-surfaceLight border border-white/10 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-neonViolet transition"
+        />
+        <button id="btn-send-text" type="button" class="p-3 rounded-2xl bg-gradient-to-tr from-neonViolet to-neonCyan text-white shadow-md hover:brightness-110 active:scale-95 transition shrink-0" title="Send message">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Privacy Wipe Confirmation Modal (Replaces confirm()) -->
+      <div id="wipe-modal" class="hidden absolute inset-0 z-40 bg-obsidian/85 backdrop-blur-md flex items-center justify-center p-5 animate-fade-in">
+        <div class="glass-card w-full rounded-3xl p-5 text-center border border-rose-500/30 animate-slide-up">
+          <div class="w-12 h-12 rounded-2xl bg-rose-500/15 text-rose-400 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <h3 class="text-base font-bold text-white mb-1">Wipe Session &amp; Exit?</h3>
+          <p class="text-xs text-slate-400 mb-5">All messages will be permanently deleted from Firebase for both users.</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btn-wipe-cancel" type="button" class="py-3 rounded-xl bg-white/10 text-xs font-semibold text-slate-200">Keep Chatting</button>
+            <button id="btn-wipe-confirm" type="button" class="py-3 rounded-xl bg-rose-500 text-xs font-bold text-white shadow-lg shadow-rose-500/25">Wipe &amp; Exit</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- LIVE FIREBASE REALTIME DATABASE + ANONYMOUS AUTH LOGIC    -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getDatabase,
+      ref,
+      set,
+      update,
+      push,
+      remove,
+      onValue,
+      onChildAdded,
+      onDisconnect,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    /* ---------------------------------------------------------
+       1. YOUR FIREBASE CONFIGURATION
+    --------------------------------------------------------- */
+    const firebaseConfig = {
+      apiKey: "AIzaSyAi6oZCQc-lwwO2lD3vyG404w-mkM_RVrU",
+      authDomain: "mallu-chat-71837.firebaseapp.com",
+      databaseURL: "https://mallu-chat-71837-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "mallu-chat-71837",
+      storageBucket: "mallu-chat-71837.firebasestorage.app",
+      messagingSenderId: "369517545364",
+      appId: "1:369517545364:web:3ba09fa48570270cfe7181"
+    };
+
+    // Initialize Firebase services
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getDatabase(app);
+
+    /* ---------------------------------------------------------
+       2. COLOR PALETTE FOR WHEEL SLICES & AVATARS
+    --------------------------------------------------------- */
+    const AVATAR_STYLES = [
+      { color: '#ec4899', grad: 'from-pink-500 to-rose-500' },
+      { color: '#8b5cf6', grad: 'from-violet-500 to-fuchsia-500' },
+      { color: '#06b6d4', grad: 'from-cyan-500 to-blue-500' },
+      { color: '#10b981', grad: 'from-emerald-500 to-teal-500' },
+      { color: '#f59e0b', grad: 'from-amber-500 to-orange-500' },
+      { color: '#6366f1', grad: 'from-indigo-500 to-violet-500' },
+      { color: '#f43f5e', grad: 'from-rose-500 to-pink-500' },
+      { color: '#14b8a6', grad: 'from-teal-500 to-cyan-500' },
+    ];
+    const myStyle = AVATAR_STYLES[Math.floor(Math.random() * AVATAR_STYLES.length)];
+
+    /* ---------------------------------------------------------
+       3. APPLICATION STATE
+    --------------------------------------------------------- */
+    const state = {
+      uid: null,
+      authReady: false,
+      view: 'signup',
+      user: {
+        name: '',
+        gender: null, // 'boy' | 'girl'
+        mode: null,   // 'straight' | 'gay' | 'lesbian'
+        initials: '',
+        color: myStyle.color,
+        grad: myStyle.grad,
+      },
+      allLobbyUsers: [],
+      compatibleUsers: [],
+      wheelAngle: 0,
+      isSpinning: false,
+
+      // Active Live Chat State
+      activeChatId: null,
+      matchedPartner: null,
+      renderedMessageIds: new Set(),
+      typingTimer: null,
+
+      // Unsubscribe functions for Firebase listeners
+      unsubLobby: null,
+      unsubMessages: null,
+      unsubChatStatus: null,
+      unsubPartnerTyping: null,
+    };
+
+    /* ---------------------------------------------------------
+       4. DOM ELEMENT REFERENCES
+    --------------------------------------------------------- */
+    const views = {
+      signup: document.getElementById('view-signup'),
+      lobby: document.getElementById('view-lobby'),
+      chat: document.getElementById('view-chat'),
+    };
+
+    const el = {
+      toastContainer: document.getElementById('toast-container'),
+      connectionDot: document.getElementById('connection-dot'),
+      connectionText: document.getElementById('connection-text'),
+      inputName: document.getElementById('input-name'),
+      genderBtns: document.querySelectorAll('.gender-btn'),
+      modeBtns: document.querySelectorAll('.mode-btn'),
+      matchPreviewText: document.getElementById('match-preview-text'),
+      btnEnterLobby: document.getElementById('btn-enter-lobby'),
+      enterBtnText: document.getElementById('enter-btn-text'),
+
+      // Lobby
+      userAvatarBadge: document.getElementById('user-avatar-badge'),
+      lobbyUserName: document.getElementById('lobby-user-name'),
+      lobbyModePill: document.getElementById('lobby-mode-pill'),
+      btnEditProfile: document.getElementById('btn-edit-profile'),
+      wheelPoolCount: document.getElementById('wheel-pool-count'),
+      wheelCanvas: document.getElementById('wheel-canvas'),
+      btnSpinWheel: document.getElementById('btn-spin-wheel'),
+      spinBtnLabel: document.getElementById('spin-btn-label'),
+      activeUsersList: document.getElementById('active-users-list'),
+
+      // Chat Room
+      chatPartnerAvatar: document.getElementById('chat-partner-avatar'),
+      chatPartnerName: document.getElementById('chat-partner-name'),
+      btnSpinNext: document.getElementById('btn-spin-next'),
+      btnWipeChat: document.getElementById('btn-wipe-chat'),
+      chatMessages: document.getElementById('chat-messages'),
+      typingIndicator: document.getElementById('typing-indicator'),
+      chatInput: document.getElementById('chat-input'),
+      btnSendText: document.getElementById('btn-send-text'),
+
+      // Wipe Modal
+      wipeModal: document.getElementById('wipe-modal'),
+      btnWipeCancel: document.getElementById('btn-wipe-cancel'),
+      btnWipeConfirm: document.getElementById('btn-wipe-confirm'),
+    };
+
+    /* ---------------------------------------------------------
+       5. SOUND FX SYNTHESIZER (WEB AUDIO API)
+    --------------------------------------------------------- */
+    let fxCtx = null;
+    function getFxContext() {
+      try {
+        if (!fxCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) fxCtx = new AudioCtx();
+        }
+        if (fxCtx && fxCtx.state === 'suspended') fxCtx.resume();
+        return fxCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playTone(freq, duration = 0.08, type = 'sine', volume = 0.08) {
+      const ctx = getFxContext();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(volume, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration);
+      } catch (e) { /* Ignore audio errors */ }
+    }
+
+    function playMatchChime() {
+      playTone(523.25, 0.14, 'triangle', 0.1);
+      setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.1), 100);
+      setTimeout(() => playTone(783.99, 0.25, 'triangle', 0.12), 200);
+    }
+
+    /* ---------------------------------------------------------
+       6. UTILITY FUNCTIONS (TOASTS & VIEW SWITCHING)
+    --------------------------------------------------------- */
+    function showToast(message, type = 'info') {
+      const colors = {
+        info: 'bg-surfaceLight/95 border-neonViolet/40 text-violet-100',
+        success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-100',
+        warn: 'bg-amber-950/95 border-amber-500/40 text-amber-100',
+        error: 'bg-rose-950/95 border-rose-500/40 text-rose-100',
+      };
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-xl text-xs font-semibold backdrop-blur-md animate-slide-up text-center ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 3200);
+    }
+
+    function switchView(targetView) {
+      state.view = targetView;
+      Object.keys(views).forEach((key) => {
+        views[key].classList.toggle('hidden', key !== targetView);
+      });
+    }
+
+    function getModeLabel(mode) {
+      if (mode === 'straight') return 'Straight';
+      if (mode === 'gay') return 'Gay Chat';
+      if (mode === 'lesbian') return 'Lesbian Chat';
+      return mode;
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    /* ---------------------------------------------------------
+       7. FIREBASE ANONYMOUS AUTHENTICATION ON STARTUP
+    --------------------------------------------------------- */
+    async function initAnonymousAuth() {
+      try {
+        const cred = await signInAnonymously(auth);
+        state.uid = cred.user.uid;
+        state.authReady = true;
+        el.connectionDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        el.connectionText.textContent = 'Connected • Ready for Live Chat';
+      } catch (err) {
+        console.error('Firebase Auth Error:', err);
+        el.connectionDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        el.connectionText.textContent = 'Auth Error: Enable Anonymous Sign-In in Firebase';
+        showToast('Please enable Anonymous Sign-In in Firebase Console → Authentication.', 'error');
+      }
+    }
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        state.uid = user.uid;
+        state.authReady = true;
+      }
+    });
+
+    initAnonymousAuth();
+
+    /* ---------------------------------------------------------
+       8. STEP 1: SIGN-UP LOGIC & SMART VALIDATION
+    --------------------------------------------------------- */
+    function updateSignUpUI() {
+      el.genderBtns.forEach((btn) => {
+        const active = btn.dataset.gender === state.user.gender;
+        btn.classList.toggle('border-neonViolet', active);
+        btn.classList.toggle('bg-neonViolet/20', active);
+        btn.classList.toggle('text-white', active);
+        btn.classList.toggle('shadow-md', active);
+      });
+
+      el.modeBtns.forEach((btn) => {
+        const active = btn.dataset.mode === state.user.mode;
+        btn.classList.toggle('border-neonCyan', active);
+        btn.classList.toggle('bg-neonCyan/10', active);
+        const check = btn.querySelector('.mode-check');
+        if (active) {
+          check.classList.add('bg-neonCyan', 'border-neonCyan');
+          check.innerHTML = '<svg class="w-3 h-3 text-obsidian" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>';
+        } else {
+          check.classList.remove('bg-neonCyan', 'border-neonCyan');
+          check.innerHTML = '';
+        }
+      });
+
+      const { gender, mode } = state.user;
+      if (!gender && !mode) {
+        el.matchPreviewText.textContent = 'Select your identity and chat mode to see who your wheel will match you with.';
+      } else if (gender && !mode) {
+        el.matchPreviewText.textContent = `You selected ${gender === 'boy' ? 'Boy' : 'Girl'}. Now choose your preferred chat mode.`;
+      } else if (!gender && mode) {
+        el.matchPreviewText.textContent = `You selected ${getModeLabel(mode)}. Now select your identity above.`;
+      } else {
+        if (mode === 'straight') {
+          el.matchPreviewText.innerHTML = gender === 'boy'
+            ? '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Girls</strong> looking for Straight chat.'
+            : '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Boys</strong> looking for Straight chat.';
+        } else if (mode === 'gay') {
+          el.matchPreviewText.innerHTML = '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Boys</strong> looking for Gay chat.';
+        } else if (mode === 'lesbian') {
+          el.matchPreviewText.innerHTML = '<strong>Smart Match:</strong> Your wheel will spin exclusively with <strong>Girls</strong> looking for Lesbian chat.';
+        }
+      }
+    }
+
+    el.genderBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.user.gender = btn.dataset.gender;
+        if (state.user.gender === 'boy' && state.user.mode === 'lesbian') {
+          state.user.mode = 'gay';
+          showToast('Switched chat mode to Gay Chat for Boy identity.', 'info');
+        } else if (state.user.gender === 'girl' && state.user.mode === 'gay') {
+          state.user.mode = 'lesbian';
+          showToast('Switched chat mode to Lesbian Chat for Girl identity.', 'info');
+        }
+        updateSignUpUI();
+      });
+    });
+
+    el.modeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosenMode = btn.dataset.mode;
+        state.user.mode = chosenMode;
+        if (chosenMode === 'gay' && state.user.gender !== 'boy') {
+          state.user.gender = 'boy';
+          showToast('Identity set to Boy for Gay Chat matching.', 'info');
+        } else if (chosenMode === 'lesbian' && state.user.gender !== 'girl') {
+          state.user.gender = 'girl';
+          showToast('Identity set to Girl for Lesbian Chat matching.', 'info');
+        }
+        updateSignUpUI();
+      });
+    });
+
+    el.btnEnterLobby.addEventListener('click', async () => {
+      const nameVal = el.inputName.value.trim();
+      if (!nameVal) {
+        showToast('Please enter a display name (it will be blurred).', 'warn');
+        el.inputName.focus();
+        return;
+      }
+      if (!state.user.gender) {
+        showToast('Please select Boy or Girl.', 'warn');
+        return;
+      }
+      if (!state.user.mode) {
+        showToast('Please select your chat mode preference.', 'warn');
+        return;
+      }
+
+      if (!state.authReady || !state.uid) {
+        el.btnEnterLobby.disabled = true;
+        el.enterBtnText.textContent = 'Connecting...';
+        await initAnonymousAuth();
+        el.btnEnterLobby.disabled = false;
+        el.enterBtnText.textContent = 'Enter Anonymous Lobby';
+        if (!state.uid) return;
+      }
+
+      state.user.name = nameVal;
+      state.user.initials = nameVal.slice(0, 2).toUpperCase();
+      await enterLobby();
+    });
+
+    /* ---------------------------------------------------------
+       9. STEP 2: LIVE LOBBY PRESENCE, BLURRED LIST & WHEEL
+    --------------------------------------------------------- */
+    function isCompatibleUser(otherUser) {
+      if (!otherUser || otherUser.uid === state.uid) return false;
+      if (otherUser.status !== 'available') return false;
+
+      const { gender, mode } = state.user;
+      if (mode === 'straight') {
+        const targetGender = gender === 'boy' ? 'girl' : 'boy';
+        return otherUser.mode === 'straight' && otherUser.gender === targetGender;
+      }
+      if (mode === 'gay') {
+        return otherUser.mode === 'gay' && otherUser.gender === 'boy';
+      }
+      if (mode === 'lesbian') {
+        return otherUser.mode === 'lesbian' && otherUser.gender === 'girl';
+      }
+      return false;
+    }
+
+    async function enterLobby() {
+      try {
+        const myLobbyRef = ref(db, `lobby/${state.uid}`);
+
+        // Automatically remove user from Firebase lobby if they close browser/tab
+        await onDisconnect(myLobbyRef).remove();
+
+        // Register current user in live lobby
+        await set(myLobbyRef, {
+          uid: state.uid,
+          name: state.user.name,
+          gender: state.user.gender,
+          mode: state.user.mode,
+          initials: state.user.initials,
+          color: state.user.color,
+          grad: state.user.grad,
+          status: 'available',
+          activeChatId: null,
+          partnerUid: null,
+          partnerName: null,
+          partnerInitials: null,
+          partnerGrad: null,
+          joinedAt: serverTimestamp(),
+        });
+
+        // Update top header UI
+        el.userAvatarBadge.textContent = state.user.initials;
+        el.lobbyUserName.textContent = state.user.name;
+
+        let targetDesc = '';
+        if (state.user.mode === 'straight') {
+          targetDesc = state.user.gender === 'boy' ? 'Straight • Matching Girls' : 'Straight • Matching Boys';
+        } else if (state.user.mode === 'gay') {
+          targetDesc = 'Gay Chat • Matching Boys';
+        } else {
+          targetDesc = 'Lesbian Chat • Matching Girls';
+        }
+        el.lobbyModePill.textContent = targetDesc;
+
+        switchView('lobby');
+        subscribeToLobby();
+
+        requestAnimationFrame(() => {
+          resizeWheelCanvas();
+          drawWheel();
+        });
+      } catch (err) {
+        console.error('Lobby Join Error:', err);
+        showToast('Database permission error. Check Firebase Realtime Database rules.', 'error');
+      }
+    }
+
+    function subscribeToLobby() {
+      if (state.unsubLobby) state.unsubLobby();
+
+      const lobbyRef = ref(db, 'lobby');
+      state.unsubLobby = onValue(lobbyRef, (snapshot) => {
+        const data = snapshot.val() || {};
+        const usersList = Object.values(data);
+
+        // Check if another user just spun the wheel and matched with us!
+        const myRecord = data[state.uid];
+        if (
+          myRecord &&
+          myRecord.status === 'busy' &&
+          myRecord.activeChatId &&
+          state.activeChatId !== myRecord.activeChatId &&
+          state.view === 'lobby'
+        ) {
+          const incomingPartner = {
+            uid: myRecord.partnerUid,
+            name: myRecord.partnerName || 'Anonymous',
+            initials: myRecord.partnerInitials || 'AN',
+            grad: myRecord.partnerGrad || 'from-neonViolet to-neonPink',
+          };
+          playMatchChime();
+          showToast('Someone spun the wheel and matched with you!', 'success');
+          openLiveChat(myRecord.activeChatId, incomingPartner);
+          return;
+        }
+
+        // Update live lobby pools
+        state.allLobbyUsers = usersList.filter((u) => u && u.uid !== state.uid);
+        state.compatibleUsers = state.allLobbyUsers.filter(isCompatibleUser);
+
+        updateLobbyUI();
+      }, (err) => {
+        console.error('Lobby Read Error:', err);
+        showToast('Could not read live lobby. Check database rules.', 'error');
+      });
+    }
+
+    function updateLobbyUI() {
+      const count = state.compatibleUsers.length;
+      el.wheelPoolCount.textContent = `${count} Compatible Online`;
+
+      if (!state.isSpinning) {
+        el.btnSpinWheel.disabled = count === 0;
+        el.spinBtnLabel.textContent = count > 0
+          ? 'Spin Wheel to Match'
+          : 'Waiting for Compatible Users...';
+      }
+
+      renderActiveUsersList();
+      if (state.view === 'lobby') {
+        drawWheel();
+      }
+    }
+
+    function renderActiveUsersList() {
+      const compatibleIds = new Set(state.compatibleUsers.map((u) => u.uid));
+      const others = state.allLobbyUsers.filter((u) => !compatibleIds.has(u.uid));
+      const ordered = [...state.compatibleUsers, ...others];
+
+      el.activeUsersList.innerHTML = '';
+
+      if (ordered.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'glass-card rounded-2xl p-5 text-center text-xs text-slate-400';
+        empty.innerHTML = `
+          <div class="text-slate-200 font-semibold mb-1">No other users in the room yet</div>
+          <p class="leading-relaxed">Open this app on a second phone (or an incognito browser tab) to see live blurred users appear here instantly!</p>
+        `;
+        el.activeUsersList.appendChild(empty);
+        return;
+      }
+
+      ordered.forEach((u) => {
+        const isMatchable = compatibleIds.has(u.uid);
+        const isBusy = u.status === 'busy';
+        const badgeStyle = u.mode === 'gay'
+          ? 'bg-violet-500/15 text-violet-300 border-violet-500/25'
+          : u.mode === 'lesbian'
+            ? 'bg-pink-500/15 text-pink-300 border-pink-500/25'
+            : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/25';
+
+        const row = document.createElement('div');
+        row.className = 'glass-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between';
+        row.innerHTML = `
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative w-9 h-9 rounded-full bg-gradient-to-tr ${u.grad || 'from-violet-500 to-cyan-500'} flex items-center justify-center text-xs font-bold text-white shrink-0">
+              ${escapeHtml(u.initials || 'AN')}
+              <span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${isBusy ? 'bg-amber-400' : 'bg-emerald-400'} border-2 border-obsidian"></span>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-slate-100 privacy-blur">${escapeHtml(u.name || 'Hidden')}</span>
+                ${isMatchable ? '<span class="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400">On Wheel</span>' : ''}
+                ${isBusy ? '<span class="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">In Chat</span>' : ''}
+              </div>
+              <div class="text-[11px] text-slate-400">${u.gender === 'boy' ? 'Boy' : 'Girl'} • ${isBusy ? 'Chatting' : 'Available'}</div>
+            </div>
+          </div>
+          <span class="text-[10px] font-semibold px-2.5 py-1 rounded-full border shrink-0 ${badgeStyle}">
+            ${getModeLabel(u.mode)}
+          </span>
+        `;
+        el.activeUsersList.appendChild(row);
+      });
+    }
+
+    // Responsive Canvas sizing for crisp Retina wheel rendering
+    function resizeWheelCanvas() {
+      const canvas = el.wheelCanvas;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawWheel() {
+      const canvas = el.wheelCanvas;
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const ctx = canvas.getContext('2d');
+      const size = rect.width;
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 4;
+      const items = state.compatibleUsers;
+      const count = items.length;
+
+      ctx.clearRect(0, 0, size, size);
+
+      // Empty state wheel when waiting for compatible online users
+      if (count === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(26, 29, 46, 0.9)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(139, 92, 246, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+        ctx.font = '600 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Waiting for live users...', cx, cy + 44);
+        return;
+      }
+
+      const sliceArc = (Math.PI * 2) / count;
+
+      items.forEach((item, i) => {
+        const startAngle = state.wheelAngle + i * sliceArc;
+        const endAngle = startAngle + sliceArc;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = item.color || '#8b5cf6';
+        ctx.globalAlpha = 0.85;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = 'rgba(7, 8, 13, 0.85)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Draw mystery anonymous badge along slice
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceArc / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = 'rgba(7, 8, 13, 0.45)';
+        ctx.beginPath();
+        ctx.roundRect(radius * 0.34, -11, radius * 0.56, 22, 11);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.font = '700 11px Inter, sans-serif';
+        ctx.fillText(`Anon #${i + 1}`, radius - 14, 0);
+        ctx.restore();
+      });
+    }
+
+    function spinWheel() {
+      if (state.isSpinning || state.compatibleUsers.length === 0) return;
+
+      // Snapshot current compatible pool for this spin
+      const spinPool = [...state.compatibleUsers];
+      const count = spinPool.length;
+      const sliceArc = (Math.PI * 2) / count;
+      const winnerIndex = Math.floor(Math.random() * count);
+      const winner = spinPool[winnerIndex];
+
+      state.isSpinning = true;
+      el.btnSpinWheel.disabled = true;
+      el.spinBtnLabel.textContent = 'Spinning...';
+
+      const fullRotations = (5 + Math.floor(Math.random() * 3)) * Math.PI * 2;
+      const sliceCenterOffset = winnerIndex * sliceArc + sliceArc / 2;
+      const jitter = (Math.random() - 0.5) * (sliceArc * 0.45);
+      const startAngle = state.wheelAngle;
+      const normalizedStart = ((startAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const targetMod = ((-Math.PI / 2) - sliceCenterOffset + jitter + Math.PI * 4) % (Math.PI * 2);
+      let delta = targetMod - normalizedStart;
+      if (delta < 0) delta += Math.PI * 2;
+      const totalDelta = fullRotations + delta;
+
+      const duration = 3400;
+      const startTime = performance.now();
+      let lastTickSlice = -1;
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        state.wheelAngle = startAngle + totalDelta * eased;
+        drawWheel();
+
+        const currentPointerAngle = (((-Math.PI / 2) - state.wheelAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+        const currentSlice = Math.floor(currentPointerAngle / sliceArc);
+        if (currentSlice !== lastTickSlice) {
+          lastTickSlice = currentSlice;
+          playTone(620 + (currentSlice % 3) * 60, 0.03, 'sine', 0.04);
+        }
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          state.isSpinning = false;
+          connectWithPartner(winner);
+        }
+      }
+      requestAnimationFrame(animate);
+    }
+
+    async function connectWithPartner(partner) {
+      // If we were already pulled into a chat mid-spin, do nothing
+      if (state.view !== 'lobby') return;
+
+      // Verify partner is still available
+      const stillAvailable = state.compatibleUsers.find((u) => u.uid === partner.uid);
+      if (!stillAvailable) {
+        showToast('That user just left or matched. Spin again!', 'warn');
+        updateLobbyUI();
+        return;
+      }
+
+      try {
+        const chatId = `chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+        // 1. Create the live chat room in Firebase
+        await set(ref(db, `chats/${chatId}`), {
+          active: true,
+          createdAt: serverTimestamp(),
+          users: {
+            [state.uid]: true,
+            [partner.uid]: true,
+          },
+        });
+
+        // 2. Atomically pair both users in /lobby so the partner's phone opens the chat too
+        const updates = {};
+        updates[`lobby/${state.uid}/status`] = 'busy';
+        updates[`lobby/${state.uid}/activeChatId`] = chatId;
+        updates[`lobby/${state.uid}/partnerUid`] = partner.uid;
+        updates[`lobby/${state.uid}/partnerName`] = partner.name;
+        updates[`lobby/${state.uid}/partnerInitials`] = partner.initials;
+        updates[`lobby/${state.uid}/partnerGrad`] = partner.grad;
+
+        updates[`lobby/${partner.uid}/status`] = 'busy';
+        updates[`lobby/${partner.uid}/activeChatId`] = chatId;
+        updates[`lobby/${partner.uid}/partnerUid`] = state.uid;
+        updates[`lobby/${partner.uid}/partnerName`] = state.user.name;
+        updates[`lobby/${partner.uid}/partnerInitials`] = state.user.initials;
+        updates[`lobby/${partner.uid}/partnerGrad`] = state.user.grad;
+
+        await update(ref(db), updates);
+
+        playMatchChime();
+        showToast('Match found! Opening live anonymous chat...', 'success');
+        openLiveChat(chatId, partner);
+      } catch (err) {
+        console.error('Match Creation Error:', err);
+        showToast('Could not start match. Try spinning again.', 'error');
+        updateLobbyUI();
+      }
+    }
+
+    el.btnSpinWheel.addEventListener('click', spinWheel);
+
+    el.btnEditProfile.addEventListener('click', async () => {
+      if (state.uid) {
+        try {
+          await remove(ref(db, `lobby/${state.uid}`));
+        } catch (e) { /* Ignore cleanup error */ }
+      }
+      if (state.unsubLobby) {
+        state.unsubLobby();
+        state.unsubLobby = null;
+      }
+      switchView('signup');
+    });
+
+    /* ---------------------------------------------------------
+       10. STEP 3: LIVE FIREBASE ANONYMOUS TEXT CHAT ROOM
+    --------------------------------------------------------- */
+    function openLiveChat(chatId, partner) {
+      cleanupChatListeners();
+
+      state.activeChatId = chatId;
+      state.matchedPartner = partner;
+      state.renderedMessageIds.clear();
+
+      el.chatPartnerAvatar.className = `w-10 h-10 rounded-full bg-gradient-to-tr ${partner.grad || 'from-neonViolet to-neonPink'} flex items-center justify-center font-bold text-sm text-white shrink-0 relative`;
+      el.chatPartnerAvatar.innerHTML = `${escapeHtml(partner.initials || 'AN')}<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-obsidian"></span>`;
+      el.chatPartnerName.textContent = partner.name || 'Anonymous';
+
+      el.chatMessages.innerHTML = '';
+      el.typingIndicator.classList.add('hidden');
+      addSystemMessage('Connected live! Identities are blurred and messages vanish permanently on exit.');
+      switchView('chat');
+
+      // 1. Listen for live incoming messages
+      const messagesRef = ref(db, `chats/${chatId}/messages`);
+      state.unsubMessages = onChildAdded(messagesRef, (snapshot) => {
+        const msgId = snapshot.key;
+        const msg = snapshot.val();
+        if (!msg || state.renderedMessageIds.has(msgId)) return;
+        state.renderedMessageIds.add(msgId);
+
+        const isMe = msg.senderUid === state.uid;
+        appendTextMessage(isMe ? 'me' : 'partner', msg.text, msg.timestamp);
+        if (!isMe) {
+          playTone(720, 0.06, 'sine', 0.04);
+        }
+      });
+
+      // 2. Listen for partner typing status
+      if (partner.uid) {
+        const partnerTypingRef = ref(db, `chats/${chatId}/typing/${partner.uid}`);
+        state.unsubPartnerTyping = onValue(partnerTypingRef, (snapshot) => {
+          const isTyping = Boolean(snapshot.val());
+          el.typingIndicator.classList.toggle('hidden', !isTyping);
+          if (isTyping) scrollChatToBottom();
+        });
+      }
+
+      // 3. Watch if partner wipes/exits the chat
+      const chatActiveRef = ref(db, `chats/${chatId}/active`);
+      state.unsubChatStatus = onValue(chatActiveRef, async (snapshot) => {
+        const isActive = snapshot.val();
+        if (isActive === false || isActive === null) {
+          if (state.view === 'chat' && state.activeChatId === chatId) {
+            showToast('Your match ended and wiped the chat.', 'info');
+            await returnToLobby(false);
+          }
+        }
+      });
+    }
+
+    function cleanupChatListeners() {
+      if (state.unsubMessages) { state.unsubMessages(); state.unsubMessages = null; }
+      if (state.unsubChatStatus) { state.unsubChatStatus(); state.unsubChatStatus = null; }
+      if (state.unsubPartnerTyping) { state.unsubPartnerTyping(); state.unsubPartnerTyping = null; }
+      clearTimeout(state.typingTimer);
+    }
+
+    function addSystemMessage(text) {
+      const div = document.createElement('div');
+      div.className = 'self-center text-center max-w-[85%] px-3.5 py-2 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-300 my-1 animate-fade-in';
+      div.textContent = text;
+      el.chatMessages.appendChild(div);
+      scrollChatToBottom();
+    }
+
+    function scrollChatToBottom() {
+      el.chatMessages.scrollTop = el.chatMessages.scrollHeight;
+    }
+
+    function appendTextMessage(sender, text, ts) {
+      const isMe = sender === 'me';
+      const dateObj = ts ? new Date(ts) : new Date();
+      const timeStr = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex flex-col max-w-[80%] animate-slide-up ${isMe ? 'self-end items-end' : 'self-start items-start'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = isMe
+        ? 'px-3.5 py-2.5 rounded-2xl rounded-br-sm bg-gradient-to-tr from-neonViolet to-indigo-600 text-white text-sm shadow-md break-words'
+        : 'px-3.5 py-2.5 rounded-2xl rounded-bl-sm bg-surfaceLight border border-white/10 text-slate-100 text-sm shadow-md break-words';
+      bubble.textContent = text;
+
+      const meta = document.createElement('span');
+      meta.className = 'text-[10px] text-slate-500 mt-1 px-1';
+      meta.textContent = timeStr;
+
+      wrapper.appendChild(bubble);
+      wrapper.appendChild(meta);
+      el.chatMessages.appendChild(wrapper);
+      scrollChatToBottom();
+    }
+
+    async function handleSendText() {
+      const text = el.chatInput.value.trim();
+      if (!text || !state.activeChatId || !state.uid) return;
+
+      el.chatInput.value = '';
+      setMyTyping(false);
+
+      try {
+        const messagesRef = ref(db, `chats/${state.activeChatId}/messages`);
+        await push(messagesRef, {
+          senderUid: state.uid,
+          text: text,
+          timestamp: Date.now(),
+        });
+      } catch (err) {
+        console.error('Send Message Error:', err);
+        showToast('Failed to send message. Check connection.', 'error');
+      }
+    }
+
+    function setMyTyping(isTyping) {
+      if (!state.activeChatId || !state.uid) return;
+      set(ref(db, `chats/${state.activeChatId}/typing/${state.uid}`), isTyping).catch(() => {});
+    }
+
+    el.chatInput.addEventListener('input', () => {
+      if (!state.activeChatId) return;
+      setMyTyping(true);
+      clearTimeout(state.typingTimer);
+      state.typingTimer = setTimeout(() => setMyTyping(false), 1500);
+    });
+
+    el.btnSendText.addEventListener('click', handleSendText);
+    el.chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleSendText();
+      }
+    });
+
+    /* ---------------------------------------------------------
+       11. SPIN NEXT, PERMANENT PRIVACY WIPE & RESIZE
+    --------------------------------------------------------- */
+    async function returnToLobby(wipeServerChat = true) {
+      const oldChatId = state.activeChatId;
+      const oldPartnerUid = state.matchedPartner?.uid;
+
+      cleanupChatListeners();
+      state.activeChatId = null;
+      state.matchedPartner = null;
+      state.renderedMessageIds.clear();
+      el.chatMessages.innerHTML = '';
+      el.typingIndicator.classList.add('hidden');
+
+      try {
+        // Delete entire chat node from Firebase so zero messages remain stored
+        if (wipeServerChat && oldChatId) {
+          await remove(ref(db, `chats/${oldChatId}`));
+        }
+
+        // Reset our own lobby status back to 'available'
+        const updates = {};
+        if (state.uid) {
+          updates[`lobby/${state.uid}/status`] = 'available';
+          updates[`lobby/${state.uid}/activeChatId`] = null;
+          updates[`lobby/${state.uid}/partnerUid`] = null;
+          updates[`lobby/${state.uid}/partnerName`] = null;
+          updates[`lobby/${state.uid}/partnerInitials`] = null;
+          updates[`lobby/${state.uid}/partnerGrad`] = null;
+        }
+        // Also free the partner in lobby if they were still attached
+        if (wipeServerChat && oldPartnerUid) {
+          updates[`lobby/${oldPartnerUid}/status`] = 'available';
+          updates[`lobby/${oldPartnerUid}/activeChatId`] = null;
+          updates[`lobby/${oldPartnerUid}/partnerUid`] = null;
+        }
+        if (Object.keys(updates).length > 0) {
+          await update(ref(db), updates);
+        }
+      } catch (err) {
+        console.error('Wipe/Exit Error:', err);
+      }
+
+      switchView('lobby');
+      requestAnimationFrame(() => {
+        resizeWheelCanvas();
+        updateLobbyUI();
+      });
+    }
+
+    el.btnSpinNext.addEventListener('click', async () => {
+      await returnToLobby(true);
+      if (state.compatibleUsers.length > 0) {
+        spinWheel();
+      } else {
+        showToast('Waiting for another compatible user to come online.', 'info');
+      }
+    });
+
+    el.btnWipeChat.addEventListener('click', () => {
+      el.wipeModal.classList.remove('hidden');
+    });
+    el.btnWipeCancel.addEventListener('click', () => {
+      el.wipeModal.classList.add('hidden');
+    });
+    el.btnWipeConfirm.addEventListener('click', async () => {
+      el.wipeModal.classList.add('hidden');
+      await returnToLobby(true);
+      showToast('Chat permanently wiped from server.', 'success');
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.view === 'lobby') {
+        resizeWheelCanvas();
+        drawWheel();
+      }
+    });
+
+    // Initialize default UI state
+    updateSignUpUI();
+  </script>
+</body>
+</html>
